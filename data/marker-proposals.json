@@ -1,0 +1,38 @@
+{
+  "generated": "2026-11-30",
+  "scanned": 19737,
+  "days": 21,
+  "note": "Proposed by tools/pr-markers.mjs. Move a real agent into markers.json confirmed, anything else into rejected. This file is rewritten every run.",
+  "proposals": [
+    {
+      "footer": "generated with devin",
+      "seen": 21,
+      "authors": 20,
+      "example": "Generated with [Devin](https://devin.ai)"
+    },
+    {
+      "footer": "created with gpt-6.2 sol in codex.",
+      "seen": 5,
+      "authors": 3,
+      "example": "Created with GPT-6.2 Sol in Codex."
+    },
+    {
+      "footer": "co-authored-by: codex",
+      "seen": 3,
+      "authors": 3,
+      "example": "Co-authored-by: Codex <noreply@openai.com>"
+    },
+    {
+      "footer": "🤖 prepared with codex",
+      "seen": 3,
+      "authors": 3,
+      "example": "🤖 Prepared with Codex"
+    },
+    {
+      "footer": "created by github achievements manager",
+      "seen": 3,
+      "authors": 2,
+      "example": "*Created by GitHub Achievements Manager*"
+    }
+  ]
+}
