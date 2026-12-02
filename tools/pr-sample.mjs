@@ -40,7 +40,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
-import { prepare, markerRegex, toolWordFilter, searchPRs, windowsForDay } from './lib/pr-corpus.mjs';
+import { prepare, markerRegex, lineRegex, toolWordFilter, searchPRs, windowsForDay } from './lib/pr-corpus.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = process.env.SLOP_DOCS_DIR || join(ROOT, 'data/docs');
@@ -63,6 +63,7 @@ const EARLIEST = '2025-01-01';
 
 const markers = JSON.parse(readFileSync(join(ROOT, 'data/markers.json'), 'utf8'));
 const MARK = markerRegex(markers.confirmed);
+const LINE = lineRegex(markers.confirmed);
 const isToolWord = toolWordFilter(markers);
 const BY_PRODUCT = markers.confirmed.map((m) => ({ product: m.product, re: new RegExp(m.pattern, 'i') }));
 
@@ -140,7 +141,7 @@ for (const day of days) {
   const df = new Map();
   const products = Object.fromEntries(BY_PRODUCT.map((p) => [p.product, 0]));
   for (const rec of raw) {
-    const p = prepare(rec, MARK);
+    const p = prepare(rec, MARK, LINE);
     if (!p) continue;
     if (p.marked) for (const bp of BY_PRODUCT) if (bp.re.test(p.footer)) products[bp.product]++;
     const bag = new Map();

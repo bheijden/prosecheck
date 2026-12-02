@@ -19,6 +19,7 @@ import { join, dirname } from 'node:path';
 import { loadCorpus } from '../js/corpus.mjs';
 import { resolveRules } from '../js/config.mjs';
 import { compileRule } from '../js/engine.mjs';
+import { FLOORS } from '../tools/gate.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let failed = 0;
@@ -53,7 +54,8 @@ if (m) {
 }
 
 // A false-alarm rate above this is not a linter anyone would leave switched on.
-check('the rule stays inside its false-alarm budget', H <= 1, `${H} of ${human.length} human documents flagged`);
+check('the rule stays inside its false-alarm budget', H <= FLOORS['pr-vocabulary'].human,
+  `${H} of ${human.length} human documents flagged`);
 
 // The README quotes the corpus it was built from and how the published cluster
 // separates from the next. Both move every morning, and a figure written by hand
@@ -140,8 +142,9 @@ check('and the threshold calibrated for it', n['>='] === 0.095, `threshold is ${
 const lbn = JSON.parse(readFileSync(join(ROOT, 'rules/load-bearing.json'), 'utf8')).rules[0].notable;
 check('the ported rule carries its own measured settings',
   lbn.power === 0.7 && lbn['>='] === 0.31, JSON.stringify(lbn));
-check('and it costs no false alarms', lb.H === 0, `${lb.H} of ${human.length} human documents flagged`);
-check('while catching what it caught before', lb.A >= 22, `${lb.A} of ${ai.length}`);
+check('and it costs no false alarms', lb.H <= FLOORS['load-bearing'].human,
+  `${lb.H} of ${human.length} human documents flagged`);
+check('while catching what it caught before', lb.A >= FLOORS['load-bearing'].machine, `${lb.A} of ${ai.length}`);
 
 console.log(failed ? `\ndocumented claims: ${failed} failed` : '\ndocumented claims: all hold');
 process.exit(failed ? 1 : 0);

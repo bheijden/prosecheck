@@ -3,34 +3,48 @@
   "confirmed": [
     {
       "product": "Claude Code",
-      "pattern": "claude code|co-?authored-by:\\s*claude",
-      "added": "2026-09-02"
+      "pattern": "claude code|co-?authored-by:\\s*claude|claude\\.ai/code|agent[*_\\s]*:[*_\\s]*claude|model[*_\\s]*:[*_\\s]*(?:anthropic/)?claude",
+      "added": "2026-09-02",
+      "extended": "2026-12-01",
+      "note": "Claude Code on the web signs with a claude.ai/code session link, from 2026-10-15 inside an italic footer the footer regex could not see until 2026-12-01",
+      "line": "(?:claude-session:\\s*)?https://claude\\.ai/code\\S*|(?:agent|model|agent-model|agent-runtime)[*_\\s]*:[*_\\s]*(?:anthropic/)?claude\\S*(?: \\S+){0,2}"
     },
     {
       "product": "OpenAI Codex",
-      "pattern": "openai-codex|generated with codex|chatgpt\\.com/codex",
-      "added": "2026-09-02"
+      "pattern": "openai-codex|generated with codex|chatgpt\\.com/codex|codex task|(?:generated|prepared|created|made|written|authored|produced) (?:with|by)\\b[^\\n]{0,40}\\b(?:codex|gpt-?\\d)|agent[*_\\s]*:[*_\\s]*codex|model[*_\\s]*:[*_\\s]*(?:openai/)?gpt-?\\d",
+      "added": "2026-09-02",
+      "extended": "2026-12-01",
+      "note": "Also takes GPT models named in an attribution line or an Agent:/Model: trailer, whichever harness ran them",
+      "line": "\\[?codex task\\]?\\s*\\(?https://chatgpt\\.com/codex\\S*|(?:agent|model|agent-model|agent-runtime)[*_\\s]*:[*_\\s]*(?:openai/)?(?:codex|gpt-?\\d)\\S*(?: \\S+){0,2}"
     },
     {
       "product": "Cursor",
-      "pattern": "cursor_agent|cursor_summary|generated with cursor",
+      "pattern": "cursor_agent|cursor_summary|generated with cursor|made with \\[?cursor\\b|(?:made|generated|created|built|implemented|written)\\b[^\\n]{0,40}\\b(?:with|in|by) \\[?grok build",
       "added": "2026-09-02",
-      "note": "sentinel comment, not the word \"cursor\": people mention the editor"
+      "note": "sentinel comment, not the word \"cursor\": people mention the editor. Renamed Grok Build by SpaceX on 2026-11-30; @Cursor becomes @Build on 2026-12-07. Kept under the old name so the series does not split. cursor_summary is Bugbot's review summary of a pull request, not Cursor writing it: still counted as a signature, which is a decision to revisit",
+      "extended": "2026-12-01",
+      "line": "(?:made|generated|created|built|implemented|written)\\b[^\\n]{0,60}\\b(?:with|in|by|via) \\[?grok build\\b.*"
     },
     {
       "product": "GitHub Copilot",
-      "pattern": "co-?authored-by:\\s*copilot|copilot-swe-agent",
-      "added": "2026-09-02"
+      "pattern": "co-?authored-by:\\s*copilot|copilot-swe-agent|copilot coding agent suffix",
+      "added": "2026-09-02",
+      "extended": "2026-12-01"
     },
     {
       "product": "Gemini / Jules",
-      "pattern": "gemini-code-assist|jules\\.google|google-labs-jules|generated with gemini",
-      "added": "2026-09-02"
+      "pattern": "gemini-code-assist|jules\\.google|google-labs-jules|generated with gemini|created automatically by jules|antigravity\\.google|(?:generated|created|made|prepared) (?:with|by) \\[?antigravity|agent[*_\\s]*:[*_\\s]*antigravity|model[*_\\s]*:[*_\\s]*gemini",
+      "added": "2026-09-02",
+      "extended": "2026-12-01",
+      "note": "Jules went read-only on 2026-11-11 and closes 2026-12-31; Google folds it into Antigravity, which has no default footer and is caught only where people sign it",
+      "line": "(?:agent|model|agent-model|agent-runtime)[*_\\s]*:[*_\\s]*(?:google/)?(?:antigravity|gemini)\\S*(?: \\S+){0,2}"
     },
     {
       "product": "Devin",
-      "pattern": "devin-ai-integration|app/devin",
-      "added": "2026-09-02"
+      "pattern": "devin-ai-integration|app/devin|app\\.devin\\.ai/sessions|(?:generated|created) (?:with|by) \\[?devin",
+      "added": "2026-09-02",
+      "extended": "2026-12-01",
+      "line": "link to devin (?:session|run)\\s*:\\s*https://app\\.devin\\.ai/sessions\\S*"
     },
     {
       "product": "Letta",
@@ -46,6 +60,11 @@
       "product": "Aider",
       "pattern": "aider\\.chat|co-?authored-by:\\s*aider",
       "added": "2026-09-02"
+    },
+    {
+      "product": "Qwen Code",
+      "pattern": "created by qwen-chat",
+      "added": "2026-12-01"
     }
   ],
   "$comment2": "Footers that are attribution-shaped but not an agent. Kept so discovery stops re-proposing them.",
@@ -64,6 +83,26 @@
       "what": "release-please",
       "pattern": "release-please|googleapis/release-please",
       "why": "release automation"
+    },
+    {
+      "what": "CodeRabbit",
+      "pattern": "release notes by coderabbit\\.ai|coderabbit-ai-generated",
+      "why": "review bot summary inserted into a human description; cut from the text by BOT_BLOCKS in tools/lib/pr-corpus.mjs"
+    },
+    {
+      "what": "cubic",
+      "pattern": "auto-generated description by cubic",
+      "why": "review bot summary; cut by BOT_BLOCKS"
+    },
+    {
+      "what": "Greptile",
+      "pattern": "greptile_(?:comment|summary|confidence)",
+      "why": "review bot summary; cut by BOT_BLOCKS"
+    },
+    {
+      "what": "Copilot Autofix",
+      "pattern": "suggested fixes powered by copilot autofix",
+      "why": "code-scanning suggestion, not the description"
     }
   ],
   "$comment3": "Words naming the signing tools. A pull request that configures one of them writes claude/settings and anthropic_api_key, which is the subject rather than the style, so they are kept out of the vocabulary. Groomed here beside the markers because the two go stale together.",

@@ -71,14 +71,18 @@ jobs:
       # week.
       #
       # pr-fit sweeps k = 8..12 and publishes only from a fit where the two
-      # selectors agree -- see the header of tools/pr-fit.mjs. If none agree it
-      # exits 3 having written nothing and the list already shipped stays. That
-      # is a day without a refresh rather than a failure, so the run carries on
-      # and still commits the sample.
+      # selectors agree and the cluster they agree on leads the next by a clear
+      # margin -- see tools/pr-select.mjs. If no fit qualifies it exits 3 having
+      # written nothing and the list already shipped stays. That is a day
+      # without a refresh rather than a failure, so the run carries on, still
+      # commits the sample, and says so in a warning. Any other exit is a crash.
       - name: Re-derive the list
         id: fit
         continue-on-error: true
-        run: node tools/pr-fit.mjs --write
+        run: |
+          rc=0; node tools/pr-fit.mjs --write || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit $rc
 
       # Runs even when the fit above was discarded: the page shows the sample
       # as well as the derivation, so a day that only samples still changes
@@ -86,15 +90,19 @@ jobs:
       - name: Rebuild what the page reads
         run: node tools/pr-page-data.mjs
 
-      # The rule has to pass its own tests and the repo has to stay clean, or
-      # nothing is committed. A vocabulary that fails its fixtures is a signal,
-      # not something to publish.
+      # The rule has to pass its own tests, score on data/corpus at least as
+      # well as the lists that worked, and the repo has to stay clean, or
+      # nothing is committed. A vocabulary that fails any of them is a signal,
+      # not something to publish. The examples alone were not enough: from
+      # 2026-10-13 lists that caught as few as 0 of 24 machine documents
+      # matched the one hit example by luck and shipped.
       - name: The rule still has to hold up
         id: check
         if: steps.fit.outcome == 'success'
         continue-on-error: true
         run: |
           node js/cli.mjs test-rules rules/pr-vocabulary.json
+          node tools/gate.mjs rules/pr-vocabulary.json
           node tests/run.mjs
           node js/cli.mjs check -r .
 
@@ -103,8 +111,10 @@ jobs:
       # thrown away; the day's sampling is kept. Before this the whole run
       # aborted, so the failed fit on 2026-09-07 also discarded that day's
       # sample and it had to be collected again a day later, differently.
+      # A crashed fit may have written some of these and not others, so it
+      # is put back the same way.
       - name: Keep the sample, drop the derivation
-        if: steps.check.outcome == 'failure'
+        if: steps.check.outcome == 'failure' || (steps.fit.outcome == 'failure' && steps.fit.outputs.rc != '3')
         run: |
           git checkout -- rules/pr-vocabulary.json data/cluster.json \
                           data/cluster-series.json data/cluster-history.json
@@ -144,8 +154,15 @@ jobs:
             git push origin HEAD:main
           fi
 
+      # A morning with no clear winner is a warning and not a failure. Since
+      # 2026-10-13 that would have been most mornings, and a run that is red
+      # every day for a reason nobody can act on that day is a run nobody reads.
+      - name: Say if nothing was published
+        if: steps.fit.outputs.rc == '3'
+        run: echo "::warning::no fit had a clear winner today, so nothing was derived; the list on main stays. See the 'Re-derive the list' step."
+
       - name: Say if the derivation was discarded
-        if: steps.check.outcome == 'failure'
+        if: steps.check.outcome == 'failure' || (steps.fit.outcome == 'failure' && steps.fit.outputs.rc != '3')
         run: |
           echo "the sample was committed; the derivation was not."
           echo "the list on main is the one that was already there."

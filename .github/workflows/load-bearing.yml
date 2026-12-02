@@ -5,13 +5,16 @@
 # it was byte-identical three times and turned over 20% once, from a refit. The
 # trigger here is the word list rather than the file, so quiet days cost one
 # API call and nothing else. A day that does move the list commits straight to
-# main once the rule has passed its own tests; a move over the ceiling fails the
-# job instead, because nothing here can re-check the threshold.
+# main once the rule has passed its own tests and still scores on data/corpus
+# what it scored when its threshold was set; a move over the ceiling fails the
+# job instead, because a change of method needs reading, not scoring.
 name: load-bearing
 
 on:
   schedule:
-    - cron: "0 8 * * *"   # after their 06:20 UTC run has landed
+    # Their daily commit lands between about 11:00 and 19:00 UTC, so this
+    # reads the day before's. Pooling 28 days makes the lag immaterial.
+    - cron: "0 8 * * *"
   workflow_dispatch:
     inputs:
       days:
@@ -65,10 +68,15 @@ jobs:
 
       # The fixtures are hand-written and stay fixed. If the vocabulary has
       # moved far enough that they stop behaving, that is the signal, not a
-      # thing to regenerate around.
+      # thing to regenerate around. The same goes for the corpus: the 0.31
+      # threshold was set where the old list flagged no human document, and the
+      # refreshes from 2026-09-24 to 2026-11-11 flagged 3, then 6, then 10 at it
+      # while passing every fixture. tools/gate.mjs is the check that would have
+      # said so.
       - name: The rule still has to pass its own tests
         if: steps.diff.outputs.changed == 'true'
         run: |
+          node tools/gate.mjs rules/load-bearing.json
           node tests/run.mjs
           node tests/suggest.mjs
           node js/cli.mjs check -r .
@@ -87,9 +95,9 @@ jobs:
           tools/load-bearing.mjs. The word list moved by more than the 10% floor,
           so this is a real refresh rather than a refit landing in the same place.
 
-          The threshold is not re-derived here and cannot be: it was set once, by
-          hand, against a corpus that is not in this repository. That is what the
-          40% ceiling is for."
+          The threshold is not re-derived here. It was set by hand on
+          data/corpus, and tools/gate.mjs checked this list against it before
+          committing: no human document flagged, at least 22 of 24 machine ones."
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
             echo "REHEARSAL — everything above ran for real. The push is what is skipped:"
             git --no-pager show --stat --oneline HEAD

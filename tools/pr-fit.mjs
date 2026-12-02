@@ -30,26 +30,31 @@
 // unrelated reasons, so a fit where they land on the same cluster is one where
 // neither excuse applies. That is the whole of the rule here: sweep k, keep the
 // fits where the two agree, and take the one whose signature share is furthest
-// clear of its runner-up. Nothing is published from a fit where they disagree.
+// clear of its runner-up. Nothing is published from a fit where they disagree,
+// or where they agree on a cluster that leads by less than MIN_GAP: see
+// tools/pr-select.mjs for that rule and the morning that made it necessary.
 //
-// If no k produces agreement, nothing is written and the list already shipped
-// stays. A week without a refresh costs a week of drift; publishing the wrong
+// If no fit qualifies, nothing is written, the run exits 3, and the list
+// already shipped stays. A week without a refresh costs a week of drift; publishing the wrong
 // cluster costs the rule.
 //
 //   node tools/pr-fit.mjs                sweep, report, write nothing
 //   node tools/pr-fit.mjs --write        and rebuild the rule from the winner
 //   node tools/pr-fit.mjs --ks 8,10,12   a different sweep
+//   node tools/pr-fit.mjs --min-gap 0.1  accept a closer lead (default in pr-select.mjs)
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
+import { choose, MIN_GAP as DEFAULT_GAP } from './pr-select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; };
 const KS = String(arg('--ks', '8,9,10,11,12')).split(',').map(Number);
 const WRITE = process.argv.includes('--write');
+const MIN_GAP = Number(arg('--min-gap', DEFAULT_GAP));
 const pct = (v) => `${(100 * v).toFixed(1)}%`;
 
 // --keep leaves the per-k dumps for tools/selector-backtest.mjs, which is how
@@ -70,45 +75,39 @@ function fit(k) {
   return JSON.parse(readFileSync(dump, 'utf8'));
 }
 
-// The two selectors, and whether they agree.
-function judge(f) {
-  const cs = f.clusters;
-  const signature = cs.reduce((b, x) => (x.stamped > b.stamped ? x : b));
-  const runnerUp = cs.filter((x) => x !== signature)
-    .reduce((b, x) => (!b || x.stamped > b.stamped ? x : b), null);
-  const grew = cs.filter((x) => x.arrived);
-  const growth = grew.length ? grew.reduce((b, x) => (x.end > b.end ? x : b)) : null;
-  return {
-    k: f.k, signature, growth, admitted: grew.length,
-    gap: runnerUp ? signature.stamped - runnerUp.stamped : 1,
-    agree: !!growth && growth.label === signature.label,
-  };
-}
-
 console.log(`sweeping k = ${KS.join(', ')} over the archive\n`);
-const judged = [];
-for (const k of KS) {
-  const j = judge(fit(k));
-  judged.push(j);
-  console.log(`  k=${String(k).padStart(2)}  signature -> ${pct(j.signature.stamped)} `
+const fits = KS.map((k) => fit(k));
+const { winner, judged, agreed } = choose(fits, MIN_GAP);
+for (const j of judged) {
+  console.log(`  k=${String(j.k).padStart(2)}  signature -> ${pct(j.signature.stamped)} `
     + `"${j.signature.words.slice(0, 4).join(' ')}"`);
   console.log(`        growth    -> ${j.growth ? `${pct(j.growth.end)} of recent weeks, `
     + `"${j.growth.words.slice(0, 4).join(' ')}"` : 'nothing arrived'}`);
-  console.log(`        ${j.agree ? 'AGREE' : 'disagree'}   gap to runner-up ${pct(j.gap)}`
+  const verdict = !j.agree ? 'disagree' : j.gap >= MIN_GAP ? 'AGREE' : 'agree, too close';
+  console.log(`        ${verdict}   gap to runner-up ${pct(j.gap)}`
     + `   (${j.admitted} admitted)\n`);
 }
 
-const agreed = judged.filter((j) => j.agree);
-if (!agreed.length) {
-  console.error('no k produced agreement between the two selectors; nothing written.');
+// Exit 3 is "nothing published today", which the workflow reports as a
+// warning and not a failure: the list already shipped stays.
+if (!winner) {
+  if (!agreed.length) {
+    console.error('no k produced agreement between the two selectors; nothing written.');
+  } else {
+    const best = agreed.reduce((b, j) => (j.gap > b.gap ? j : b));
+    console.error(`${agreed.length} of ${judged.length} fits agree, but the widest lead is `
+      + `${pct(best.gap)} (k=${best.k}), under the ${pct(MIN_GAP)} needed; nothing written.`);
+    console.error('a lead that close is two clusters at the same signature level, and which '
+      + 'one wins changes from day to day. See tools/pr-select.mjs.');
+  }
   console.error('the list already shipped stays. Look at the sweep above before forcing one.');
-  if (!KEEP) if (!KEEP) rmSync(work, { recursive: true, force: true });
+  if (!KEEP) rmSync(work, { recursive: true, force: true });
   process.exit(3);
 }
 
-const winner = agreed.reduce((b, j) => (j.gap > b.gap ? j : b));
-console.log(`${agreed.length} of ${judged.length} fits agree. Taking k=${winner.k}, `
-  + `the widest gap at ${pct(winner.gap)}.`);
+console.log(`${agreed.length} of ${judged.length} fits agree, `
+  + `${judged.filter((j) => j.agree && j.gap >= MIN_GAP).length} by ${pct(MIN_GAP)} or more. `
+  + `Taking k=${winner.k}, the widest gap at ${pct(winner.gap)}.`);
 console.log(`publishing "${winner.signature.words.slice(0, 8).join(' ')}"`);
 
 if (WRITE) {

@@ -121,7 +121,10 @@ fooled by anything that arrived recently; signature is fooled by work that is
 agent-assisted without being agent-written. Agreement rules out both. On the
 day this was written they agreed at four cuts out of five and disagreed at
 eleven, where the signature test alone would have published a list of front-end
-styling words.
+styling words. Agreement later proved not to be enough: from October two subject
+clusters drew level with the register on signature and both tests picked them.
+So the agreed cluster also has to lead the next by 18 points, and the list it
+gives has to score on the test corpus before it ships.
 
 The cluster that survives all of that is around **40% signed**, against about
 12% for the next. That is the machine register, found without being told where
